@@ -258,3 +258,11 @@ Still outstanding and explicitly not claimed: Agent Skills entrypoints/core skil
 - The original local voice gateway source was identified as `device-bridge/operator/voice-auth-owner-start.mjs` and `device-bridge/operator/voice-auth-gateway.mjs`. Its read-only capabilities response reports `AUTHENTICATION_REQUIRED`, `OWNER_DEVICE_APPROVAL`, `scope=voice:turn:readonly`, `/v1/voice/turn`, `/v1/voice/interrupt`, `/v1/voice/pair/start`, `/v1/voice/pair/claim`, and `deviceActionsAllowed=false`. Unauthenticated turn and interrupt probes were denied with HTTP 403; no protected session or production turn was fabricated.
 - The gateway health remains `productionConversationQualified=false` and `c3Qualified=false`. The selected Voice Fabric synthesis/playback/stop result does not establish authenticated new-turn resume, GPU ASR, Model Hub inference, Blackboard delivery, or final local conversation acceptance.
 - Next worker action remains a shared, source-pinned reconciliation of the canonical Device Bridge registration authority and owner-session prerequisites, followed by one protected voice turn only when the original Edge RTC/Edge GPU ASR/GPU inference/Continuum gates are admitted.
+
+## 16. Tandem continuation 001 — repair verification record (2026-12-04T06:29Z)
+
+- `speak-duplex.ps1` PowerShell parser result: `syntaxErrors=0`.
+- Existing read-aloud tests: `PASS additive voice ingress self-test`; speech segmentation cases PASS for 1,500, 1,533 and 9,000 character inputs; oversized-token rejection PASS.
+- Actual affected execution branch: repaired duplex session `61c4ca25058d47afa1288a42c7bee205` returned `PLAYBACK_COMPLETED`, listener readiness on `Microphone (onn. Microphone)`, `interrupted=false`, and empty speaker error. The pre-repair path-splitting failure remains preserved in session `4e920ccedc3b4c0db88403ebb1c1e576`.
+- Repaired script SHA-256: `C7000B3D03D1A9622A417C67F02DAB97DEB70C5018D14C7925AF1F13DC23696D`.
+- Canonical registry publication commit: `6bf323653536d86ac152b7982e5088b43b368a36` on branch `remote-qualification`; all pre-existing untracked backup/scratch artifacts remained untouched.
