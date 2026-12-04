@@ -29,8 +29,8 @@ LICENSE = Existing repository terms; no new rights asserted.
 
 ## Published state
 
-- `REMOTE_MAIN`: `d866aa84bf8f3baa155fe2b3adc2f5d621b781e3`.
-- `REMOTE_READBACK`: `git ls-remote origin refs/heads/main` returned the same SHA.
+- `REMOTE_MAIN_AT_SOURCE_PUBLICATION`: `d866aa84bf8f3baa155fe2b3adc2f5d621b781e3`.
+- `REMOTE_READBACK`: `git ls-remote origin refs/heads/main` matched the source publication SHA before the later checkpoint-only follow-up commit.
 - The remote tip preserves the later tablet navigation/update lineage and the Creator/CRM tablet proxy integration already present on GitHub.
 - Local compiler exclusion was added for untracked recovery snapshots so backups cannot become application source.
 - The `leeway-agentic-workflow-banner.jpg` asset and current widget/application source are present in the published tree.
@@ -100,7 +100,7 @@ LICENSE = Existing repository terms; no new rights asserted.
 
 ## Independent validation and actual outcomes
 
-- `git ls-remote origin refs/heads/main` independently returned `d866aa84bf8f3baa155fe2b3adc2f5d621b781e3`, matching the pushed commit.
+- `git ls-remote origin refs/heads/main` independently read back the published branch; the final tip includes only the checkpoint follow-up after the source publication.
 - The checkpoint file was read back through the canonical read-only checkpoint validator after publication.
 - Actual outcome: the requested source was published to the canonical GitHub repository; live operational acceptance remains open and is not claimed.
 
