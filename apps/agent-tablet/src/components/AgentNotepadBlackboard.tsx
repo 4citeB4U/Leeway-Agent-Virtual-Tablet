@@ -345,18 +345,51 @@ export const AgentNotepadBlackboard: React.FC<AgentNotepadBlackboardProps> = ({
     );
   };
 
-  // Send Notepad to Blackboard
-  const sendNotepadToBlackboard = () => {
-    showToast(
-      'Your local notes are preserved. Shared Blackboard delivery is unavailable until Runtime is connected.'
-    );
+  // Explicit owner publication. The server re-verifies owner session and
+  // same-origin execute intent; this token only marks the deliberate action.
+  const sendNotepadToBlackboard = async () => {
+    try {
+      const consentToken = `owner-action-${Date.now()}-${Math.random().toString(36).substr(2, 8)}`;
+      const response = await fetch('/api/blackboard/publish', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-leeway-user-intent': 'execute-click' },
+        body: JSON.stringify({ consentToken, note: 'Explicit owner publication of notepad and Blackboard state.' })
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        showToast(`Blackboard publication blocked: ${body.reason ?? body.state ?? 'unknown'}`);
+        return;
+      }
+      const outcome = body.outcome ?? {};
+      showToast(outcome.promoted
+        ? 'Blackboard state published to Continuum.'
+        : `Blackboard publication not promoted (${outcome.state ?? 'deduplicated'}).`);
+    } catch {
+      showToast('Blackboard publication unavailable.');
+    }
   };
 
-  // Pull Blackboard Decisions into Notepad
-  const exportBlackboardToNotepad = () => {
-    showToast(
-      'Verified Blackboard decisions are unavailable. Existing notes remain unchanged.'
-    );
+  // Pull verified Blackboard state into the active notepad. No local write.
+  const exportBlackboardToNotepad = async () => {
+    try {
+      const response = await fetch('/api/blackboard/state', { headers: { 'content-type': 'application/json' } });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body?.state) {
+        showToast(`Verified Blackboard state unavailable: ${body.reason ?? body.state ?? 'unknown'}`);
+        return;
+      }
+      const state = body.state as { messages?: Array<{ from: string; text: string; createdAt: string }> };
+      const lines = (state.messages ?? []).slice(-20).map(m => `[${m.createdAt}] ${m.from}: ${m.text}`);
+      if (lines.length === 0) {
+        showToast('Verified Blackboard state is empty. Existing notes remain unchanged.');
+        return;
+      }
+      const existing = agentNotes[activePadAgent] ?? '';
+      setAgentNotes(prev => ({ ...prev, [activePadAgent]: `${existing}\n\n# Verified Blackboard\n${lines.join('\n')}`.trim() }));
+      showToast('Verified Blackboard state pulled into the active notepad.');
+    } catch {
+      showToast('Verified Blackboard state unavailable.');
+    }
   };
 
   // Advance Blackboard Record Status

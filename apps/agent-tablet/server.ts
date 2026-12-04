@@ -1391,6 +1391,8 @@ app.post('/api/github/push', async (req, res) => {
 // Continuum is owned by the Agent Lee carrier, not the Formula-only service.
 // Keep the environment override portable, but bind the local default to the
 // canonical carrier that exposes owner-admitted shared-memory operations.
+import { registerBlackboardRoutes } from './blackboard/routes.mjs';
+
 const CONTINUUM_RUNTIME_API = String(process.env.LEEWAY_CONTINUUM_API || 'http://127.0.0.1:8890').replace(/\/$/, '');
 const CONTINUUM_CONTROL_TOKEN = String(process.env.LEEWAY_WORKPLANE_CONTROL_TOKEN || '');
 
@@ -1447,11 +1449,11 @@ app.get('/api/continuum/notepad', async (req, res) => {
   }
 });
 
-app.post('/api/continuum/notepad', async (req, res) => {
-  const key=continuumNotepadKey(req.body); const payload=req.body?.payload;
-  if(!payload||typeof payload!=='object') return res.status(400).json({state:'CONTINUUM_NOTEPAD_INVALID_PAYLOAD'});
+async function persistContinuumNotepad(body: any): Promise<{status: number; body: any}> {
+  const key=continuumNotepadKey(body); const payload=body?.payload;
+  if(!payload||typeof payload!=='object') return {status:400,body:{state:'CONTINUUM_NOTEPAD_INVALID_PAYLOAD'}};
   const parentCellRef='leeway://continuum/agent-workspace/notepad/'+key;
-  const authorityOwner=String(req.body?.authorityOwner||req.body?.agentId||'agent-lee');
+  const authorityOwner=String(body?.authorityOwner||body?.agentId||'agent-lee');
   const records=Object.entries(NOTEPAD_CHILDREN).map(([childId,spec])=>({
     schema:'leeway-continuum-agent-notepad-child-v0.1',key,childId,parentCellRef,cellRef:parentCellRef+'/'+childId.toLowerCase(),
     class:spec.class,authorityOwner,trustState:spec.trustState,promotionState:childId==='EVIDENCE_LINKS'?'REFERENCE_ONLY':'NOT_PROMOTED',
@@ -1464,12 +1466,41 @@ app.post('/api/continuum/notepad', async (req, res) => {
     const upstream=await fetch(CONTINUUM_RUNTIME_API + '/api/continuum/import?'+query.toString(),{
       method:'POST',headers:continuumHeaders('application/octet-stream','owner-import'),body:Buffer.from(document,'utf8')
     });
-    const body=await upstream.json();
-    if(!upstream.ok) return res.status(upstream.status).json({state:'CONTINUUM_RUNTIME_WRITE_FAILED',key,upstream:body});
-    return res.json({state:'CONTINUUM_NOTEPAD_RUNTIME_FEDERATED_DURABLE',key,parentCellRef,records,requestId,recordId:body?.result?.recordId||body?.result?.id||null,upstream:body});
+    const upstreamBody=await upstream.json();
+    if(!upstream.ok) return {status:upstream.status,body:{state:'CONTINUUM_RUNTIME_WRITE_FAILED',key,upstream:upstreamBody}};
+    return {status:200,body:{state:'CONTINUUM_NOTEPAD_RUNTIME_FEDERATED_DURABLE',key,parentCellRef,records,requestId,recordId:upstreamBody?.result?.recordId||upstreamBody?.result?.id||null,upstream:upstreamBody}};
   }catch(error){
-    return res.status(503).json({state:'CONTINUUM_RUNTIME_UNAVAILABLE',key,error:error instanceof Error?error.message:String(error)});
+    return {status:503,body:{state:'CONTINUUM_RUNTIME_UNAVAILABLE',key,error:error instanceof Error?error.message:String(error)}};
   }
+}
+
+app.post('/api/continuum/notepad', async (req, res) => {
+  const outcome=await persistContinuumNotepad(req.body);
+  return res.status(outcome.status).json(outcome.body);
+});
+
+// Original Master Tablet Blackboard: server-verified identity, explicit owner
+// publish authorization, Continuum persistence, diagnostics and external feed.
+let workerBindings: Record<string, string> = {};
+try {
+  const raw = String(process.env.LEEWAY_BLACKBOARD_WORKER_BINDINGS || '').trim();
+  if (raw) workerBindings = JSON.parse(raw) as Record<string, string>;
+} catch { workerBindings = {}; }
+const blackboard = registerBlackboardRoutes({
+  app,
+  callerBearer,
+  sameOriginIntent: tabletExecutionOriginMatches,
+  workerBindings,
+  externalToken: String(process.env.LEEWAY_BLACKBOARD_EXTERNAL_TOKEN || ''),
+  publishUrl: '/api/continuum/notepad',
+  publishFetch: async (_url: string | URL | Request, init?: RequestInit) => {
+    let body: any;
+    try { body=JSON.parse(String(init?.body || '')); }
+    catch { return {ok:false,status:400,json:async()=>({state:'CONTINUUM_NOTEPAD_INVALID_JSON'})} as Response; }
+    const outcome=await persistContinuumNotepad(body);
+    return {ok:outcome.status>=200&&outcome.status<300,status:outcome.status,json:async()=>outcome.body} as Response;
+  },
+  continuationFile: String(process.env.LEEWAY_BLACKBOARD_CONTINUATION_FILE || '')
 });
 
 app.get('/api/download/repo-archive', (_req, res) => {

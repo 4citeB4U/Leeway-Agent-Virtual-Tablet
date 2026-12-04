@@ -13,6 +13,8 @@ LICENSE = Repository terms; no new license asserted.
 */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BlackboardDiagnosticsPanel } from './BlackboardDiagnosticsPanel';
+import { PUBLISHED_LEEWAY_APPS } from '../publishedApps';
 import type { DiagnosticsSurfaceConfig, DiagnosticsSurfaceResolution } from '../diagnostics/surface';
 import { resolveDiagnosticsSurface } from '../diagnostics/surface';
 import {
@@ -30,6 +32,7 @@ import {
 } from '../diagnostics/sync';
 
 const SURFACE = new URLSearchParams(window.location.search).get('leewaySurface') === 'widget' ? 'widget' : 'tablet';
+const diagnosticsApp = PUBLISHED_LEEWAY_APPS.find(app => app.id === 'diagnostics') ?? null;
 
 function sourceId(): string {
   try {
@@ -84,7 +87,7 @@ export function OriginalDiagnosticsMatrix() {
       }
       const queryBodyId = new URLSearchParams(window.location.search).get('bodyId');
       let resolved = resolveDiagnosticsSurface({
-        decision, config, queryBodyId, sameOrigin: window.location.origin
+        decision, config, queryBodyId, app: diagnosticsApp, sameOrigin: window.location.origin
       });
       // A denied/unavailable Runtime decision must not downgrade an explicitly
       // authorized local adapter preview; the native decision wins only when it authorizes.
@@ -182,7 +185,7 @@ export function OriginalDiagnosticsMatrix() {
 
   if (resolution && resolution.state !== 'AUTHORIZED') {
     return (
-      <main className="h-full min-h-0 overflow-hidden bg-[#020812] p-6 text-slate-200"
+      <main className="h-full w-full min-w-0 flex-1 min-h-0 overflow-hidden bg-[#020812] p-6 text-slate-200"
         aria-label="Original LeeWay Diagnostics Matrix unavailable">
         <div className="rounded border border-rose-900/60 bg-rose-950/30 p-4" role="status">
           <strong>Diagnostics surface unavailable</strong>
@@ -197,7 +200,7 @@ export function OriginalDiagnosticsMatrix() {
 
   if (!iframeSrc) {
     return (
-      <main className="h-full min-h-0 overflow-hidden bg-[#020812] p-6 text-slate-200"
+      <main className="h-full w-full min-w-0 flex-1 min-h-0 overflow-hidden bg-[#020812] p-6 text-slate-200"
         aria-label="Original LeeWay Diagnostics Matrix connecting">
         <div className="rounded border border-cyan-900/60 bg-cyan-950/20 p-4" role="status">
           Resolving authorized Diagnostics surface…
@@ -207,7 +210,7 @@ export function OriginalDiagnosticsMatrix() {
   }
 
   return (
-    <main className="relative h-full min-h-0 isolate overflow-hidden bg-[#020812]" aria-label="Original LeeWay Diagnostics Matrix">
+    <main className="relative h-full w-full min-w-0 flex-1 min-h-0 isolate overflow-hidden bg-[#020812]" aria-label="Original LeeWay Diagnostics Matrix">
       <iframe
         ref={iframeRef}
         title="LeeWay Original Diagnostics Matrix"
@@ -215,6 +218,7 @@ export function OriginalDiagnosticsMatrix() {
         className="absolute inset-0 h-full w-full border-0"
         sandbox="allow-same-origin allow-scripts allow-downloads"
       />
+      <BlackboardDiagnosticsPanel />
     </main>
   );
 }
