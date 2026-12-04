@@ -30,7 +30,8 @@ test('both existing LeeWay products appear under the authorized Apps destination
  assert.ok(destination.includes("destination === 'apps'"));
 });
 test('only source-grounded internal product site URLs are used without secrets',()=>{
- assert.ok(app.includes('https://4citeb4u.github.io/LeeWay-Model-Hub/'));
+ assert.ok(app.includes("? '/model-hub-3d/'"));
+ assert.ok(!app.includes('https://4citeb4u.github.io/LeeWay-Model-Hub/'));
  assert.ok(app.includes('https://4citeb4u.github.io/LEEWAY-LOGISTICS-/'));
  assert.ok(app.includes('rel="noopener noreferrer"'));
  assert.ok(app.includes('referrerPolicy="no-referrer"'));

@@ -66,6 +66,7 @@ import { AgentNotepadBlackboard } from './components/AgentNotepadBlackboard';
 import { PublishedLeeWayApp, type PublishedAppLaunchOrigin } from './components/PublishedLeeWayApp';
 import { CreatorCustomerMonitor } from './components/CreatorCustomerMonitor';
 import { ContentVault } from './components/ContentVault';
+import { CoreServiceDock } from './components/CoreServiceDock';
 import { LeeWayFederated } from './components/LeeWayFederated';
 import { isPublishedLeeWayAppId, PUBLISHED_LEEWAY_APP_BY_ID, PUBLISHED_LEEWAY_APPS, type PublishedLeeWayAppId } from './publishedApps';
 import { tabletAssetUrl } from './assetUrl';
@@ -233,6 +234,10 @@ export default function App() {
   }, []);
   const isSurfaceAllowed = (id: WorkstationAppId) =>
     Object.keys(surfaceAccess).length > 0 ? surfaceAccess[id]?.allowed === true : id !== 'creatorControl';
+  const authorize = window.leewayNative?.authorizeCoreSurface;
+  const authorizeCoreSurface = async () => authorize
+    ? authorize()
+    : ({ state: 'BLOCKED', reason: 'CREATOR_CORE_AUTHORITY_UNAVAILABLE' });
   const [currentLaunchOrigin, setCurrentLaunchOrigin] = useState<PublishedAppLaunchOrigin>('desktop');
   const [surfaceResolutions, setSurfaceResolutions] = useState<Partial<Record<PublishedLeeWayAppId, PublishedAppSurfaceDecision>>>({});
   const appLaunchRequestId = useRef(0);
@@ -732,6 +737,7 @@ export default function App() {
                 <span className="flex items-center gap-1 text-[8px] font-black tracking-wide text-cyan-200"><Cloud size={10} /> WEATHER · NO FEED</span>
               </div>
             </div>
+            <CoreServiceDock onOpenSurface={setCurrentApp} authorizeCoreSurface={authorizeCoreSurface} embedded />
             {/* Only this app area scrolls. The dock above stays fixed. */}
             <div className="min-w-0 flex-1 overflow-y-auto rounded-l-[18px] border border-r-0 border-white/15 bg-white/[.08] shadow-[0_10px_34px_rgba(0,0,0,.5),inset_0_1px_1px_rgba(255,255,255,.15)] [scrollbar-color:#155e75_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-cyan-800/80">
               <div className="grid grid-cols-12 gap-1 p-1.5">
@@ -1611,6 +1617,18 @@ export default function App() {
         )}
 
         {currentApp === 'agentRoster' && <AgentRosterBoard />}
+
+        {!isWidgetSurface && (
+          <button
+            type="button"
+            className="absolute top-3 right-3 z-[65] flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-amber-300/50 bg-black/70 shadow-xl hover:border-amber-200"
+            aria-label="Open shared Content Vault"
+            title="Open shared Content Vault"
+            onClick={() => setIsContentVaultOpen(true)}
+          >
+            <img src={tabletAssetUrl('/app-icons/content-vault.jpg')} alt="" className="h-full w-full object-cover" />
+          </button>
+        )}
 
         {isContentVaultOpen && (
           <ContentVault

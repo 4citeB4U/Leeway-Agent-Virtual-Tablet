@@ -2447,6 +2447,15 @@ export function LeewayAgentVTBackground({
             </aside>
           )}
 
+          <button
+            type="button"
+            onClick={() => setOpen(value => !value)}
+            aria-label="Change Background"
+            className="absolute bottom-3 right-3 z-40 flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl border border-cyan-300/60 bg-slate-950/90 shadow-xl pointer-events-auto hover:border-cyan-200"
+          >
+            <img src={tabletAssetUrl('/app-icons/background-button.png')} alt="" className="h-full w-full object-cover" />
+          </button>
+
         </>
       )}
     </div>
