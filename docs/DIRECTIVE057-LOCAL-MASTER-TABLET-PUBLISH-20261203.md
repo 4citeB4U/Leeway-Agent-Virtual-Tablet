@@ -29,7 +29,7 @@ LICENSE = Existing repository terms; no new rights asserted.
 
 ## Published state
 
-- `REMOTE_MAIN`: `5ec9e6c88c49af282ad6d4ff5e38c8334c8b75d7`.
+- `REMOTE_MAIN`: `d866aa84bf8f3baa155fe2b3adc2f5d621b781e3`.
 - `REMOTE_READBACK`: `git ls-remote origin refs/heads/main` returned the same SHA.
 - The remote tip preserves the later tablet navigation/update lineage and the Creator/CRM tablet proxy integration already present on GitHub.
 - Local compiler exclusion was added for untracked recovery snapshots so backups cannot become application source.
@@ -58,7 +58,7 @@ LICENSE = Existing repository terms; no new rights asserted.
 
 ## Results and diffs
 
-- `SOURCE_DIFF`: the publication advanced GitHub `main` from `b70d08ec2c151964bd40d676480d402177341bd6` to `5ec9e6c88c49af282ad6d4ff5e38c8334c8b75d7` while retaining the later upstream tablet lineage.
+- `SOURCE_DIFF`: the publication advanced GitHub `main` from `b70d08ec2c151964bd40d676480d402177341bd6` to `d866aa84bf8f3baa155fe2b3adc2f5d621b781e3` while retaining the later upstream tablet lineage.
 - `DIFF_SCOPE`: current tablet application surfaces, native-widget bindings, diagnostics/asset paths, runtime proxy integration, compiler exclusion, and this checkpoint.
 - `BUILD_RESULT`: production bundle and server emitted successfully.
 - `DIAGNOSTICS_RESULT`: 16/16 passed.
@@ -100,7 +100,7 @@ LICENSE = Existing repository terms; no new rights asserted.
 
 ## Independent validation and actual outcomes
 
-- `git ls-remote origin refs/heads/main` independently returned `5ec9e6c88c49af282ad6d4ff5e38c8334c8b75d7`, matching the pushed commit.
+- `git ls-remote origin refs/heads/main` independently returned `d866aa84bf8f3baa155fe2b3adc2f5d621b781e3`, matching the pushed commit.
 - The checkpoint file was read back through the canonical read-only checkpoint validator after publication.
 - Actual outcome: the requested source was published to the canonical GitHub repository; live operational acceptance remains open and is not claimed.
 
