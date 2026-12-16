@@ -23,6 +23,7 @@ assert.ok(start>=0&&end>start,'Original handler boundaries must exist');
 const handlersSource=source.slice(start,end)
   .replace('} as const;','};')
   .replaceAll('requestKind?: string','requestKind')
+  .replace('let requestId: string|null=null;','let requestId=null;')
   .replaceAll(': any)',')')
   .replaceAll(': string)',')')
   .replaceAll('candidate:any','candidate');
@@ -36,16 +37,17 @@ const hit={title,recordId:'fixture-r1'};
 const doc={schema:'leeway-continuum-agent-notepad-universe-v0.1',key,parentCellRef,payload:{tasks:[]}};
 const validAck={result:{recordId:'fixture-r1'}};
 
-async function invoke({method='get',hits=[hit],document=doc,payload={tasks:[]},ack=validAck}={}){
+async function invoke({method='get',hits=[hit],document=doc,payload={tasks:[]},ack=validAck,transportFailure=false,malformedAck=false,upstreamStatus=200,controlToken='fixture-only'}={}){
   const handlers={},calls=[];
   let status=200,response;
   const app={get:(_path,fn)=>{handlers.get=fn},post:(_path,fn)=>{handlers.post=fn}};
   const fetch=async(url,options)=>{
     calls.push({url,method:options.method||'GET'});
     const value=url.includes('/search?')?{result:{hits}}:url.includes('/content?')?document:ack;
-    return {ok:true,status:200,json:async()=>value,arrayBuffer:async()=>Buffer.from(JSON.stringify(value),'utf8')};
+    if(method==='post'&&transportFailure) throw Error('fixture-transport-lost');
+    return {ok:upstreamStatus>=200&&upstreamStatus<300,status:upstreamStatus,json:async()=>{if(method==='post'&&malformedAck)throw Error('fixture-malformed-json');return value},arrayBuffer:async()=>Buffer.from(JSON.stringify(value),'utf8')};
   };
-  makeHandlers(app,{env:{LEEWAY_CONTINUUM_API:'https://fixture.invalid',LEEWAY_WORKPLANE_CONTROL_TOKEN:'fixture-only'}},URLSearchParams,fetch,Buffer,()=>Buffer.alloc(10));
+  makeHandlers(app,{env:{LEEWAY_CONTINUUM_API:'https://fixture.invalid',LEEWAY_WORKPLANE_CONTROL_TOKEN:controlToken}},URLSearchParams,fetch,Buffer,()=>Buffer.alloc(10));
   const res={status(code){status=code;return this},json(body){response=body;return this}};
   await handlers[method]({query:scope,body:{...scope,payload}},res);
   return {status,response,calls};
@@ -79,10 +81,32 @@ for(const [name,input,status,count,state,hasPayload] of cases){
     if(state==='CONTINUUM_NOTEPAD_IMPORT_ID_UNVERIFIED'){
       assert.equal(result.response.effectState,'UNKNOWN_RECONCILE');
       assert.ok(result.response.requestId);
+      assert.equal(result.response.safeToRetry,false);
     }
     if(status===202){
       assert.equal(result.response.recordId,'fixture-r1');
       assert.ok(result.response.requestId);
     }
+  });
+}
+
+for(const [name,input,status,effectState,count] of [
+  ['missing token before import',{controlToken:''},503,'NOT_DISPATCHED',0],
+  ['lost transport after import attempt',{transportFailure:true},503,'UNKNOWN_RECONCILE',1],
+  ['malformed acknowledgement after import attempt',{malformedAck:true},503,'UNKNOWN_RECONCILE',1],
+  ['non-OK upstream after import attempt',{upstreamStatus:409,ack:{private:'fixture-do-not-forward'}},409,'UNKNOWN_RECONCILE',1]
+]){
+  test(name,async()=>{
+    const result=await invoke({method:'post',...input});
+    assert.equal(result.status,status);
+    assert.equal(result.calls.length,count);
+    assert.equal(result.response.effectState,effectState);
+    assert.equal(result.response.safeToRetry,false);
+    assert.ok(result.response.requestId);
+    assert.equal(result.response.key,key);
+    assert.equal(result.response.parentCellRef,parentCellRef);
+    assert.equal(Object.hasOwn(result.response,'upstream'),false);
+    assert.equal(Object.hasOwn(result.response,'error'),false);
+    if(count)assert.ok(result.calls[0].url.includes('requestId='+encodeURIComponent(result.response.requestId)));
   });
 }
