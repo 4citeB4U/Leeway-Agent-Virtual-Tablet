@@ -37,12 +37,18 @@ const hit={title,recordId:'fixture-r1'};
 const doc={schema:'leeway-continuum-agent-notepad-universe-v0.1',key,parentCellRef,payload:{tasks:[]}};
 const validAck={result:{recordId:'fixture-r1'}};
 
-async function invoke({method='get',hits=[hit],document=doc,payload={tasks:[]},ack=validAck,transportFailure=false,malformedAck=false,upstreamStatus=200,controlToken='fixture-only'}={}){
+async function invoke({method='get',hits=[hit],document=doc,payload={tasks:[]},ack=validAck,transportFailure=false,malformedAck=false,upstreamStatus=200,controlToken='fixture-only',redirectStage='',readError=false}={}){
   const handlers={},calls=[];
   let status=200,response;
   const app={get:(_path,fn)=>{handlers.get=fn},post:(_path,fn)=>{handlers.post=fn}};
   const fetch=async(url,options)=>{
-    calls.push({url,method:options.method||'GET'});
+    calls.push({url,method:options.method||'GET',redirect:options.redirect});
+    const stage=url.includes('/search?')?'search':url.includes('/content?')?'content':'import';
+    if(stage===redirectStage){
+      if(options.redirect==='error')throw Error('fixture-redirect-denied');
+      calls.push({url:'https://redirect.invalid',method:options.method||'GET'});
+    }
+    if(method==='get'&&readError)throw Error('fixture-private-upstream-detail');
     const value=url.includes('/search?')?{result:{hits}}:url.includes('/content?')?document:ack;
     if(method==='post'&&transportFailure) throw Error('fixture-transport-lost');
     return {ok:upstreamStatus>=200&&upstreamStatus<300,status:upstreamStatus,json:async()=>{if(method==='post'&&malformedAck)throw Error('fixture-malformed-json');return value},arrayBuffer:async()=>Buffer.from(JSON.stringify(value),'utf8')};
@@ -85,6 +91,7 @@ for(const [name,input,status,count,state,hasPayload] of cases){
     }
     if(status===202){
       assert.equal(result.response.recordId,'fixture-r1');
+      assert.equal(result.response.safeToRetry,false);
       assert.ok(result.response.requestId);
     }
   });
@@ -110,3 +117,29 @@ for(const [name,input,status,effectState,count] of [
     if(count)assert.ok(result.calls[0].url.includes('requestId='+encodeURIComponent(result.response.requestId)));
   });
 }
+
+for(const [stage,method,count] of [['search','get',1],['content','get',2],['import','post',1]]){
+  test('deny redirect at '+stage,async()=>{
+    const result=await invoke({method,redirectStage:stage});
+    assert.equal(result.status,503);
+    assert.equal(result.calls.length,count);
+    assert.ok(result.calls.every(call=>call.redirect==='error'));
+    assert.equal(result.response.state,'CONTINUUM_RUNTIME_UNAVAILABLE');
+    assert.equal(Object.hasOwn(result.response,'error'),false);
+    if(method==='post'){
+      assert.equal(result.response.effectState,'UNKNOWN_RECONCILE');
+      assert.equal(result.response.safeToRetry,false);
+      assert.ok(result.response.requestId);
+    }
+  });
+}
+test('read transport failure hides upstream detail',async()=>{
+  const result=await invoke({readError:true});
+  assert.equal(result.status,503);
+  assert.equal(Object.hasOwn(result.response,'error'),false);
+});
+test('read non-OK response does not disclose upstream body',async()=>{
+  const result=await invoke({upstreamStatus:403});
+  assert.equal(result.status,403);
+  assert.equal(Object.hasOwn(result.response,'upstream'),false);
+});
