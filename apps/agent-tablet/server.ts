@@ -1430,9 +1430,9 @@ function continuumSearchUrl(key: string) {
 app.get('/api/continuum/notepad', async (req, res) => {
   const key=continuumNotepadKey(req.query);
   try{
-    const search=await fetch(continuumSearchUrl(key),{headers:continuumHeaders()});
+    const search=await fetch(continuumSearchUrl(key),{headers:continuumHeaders(),redirect:'error'});
     const searchBody=await search.json();
-    if(!search.ok) return res.status(search.status).json({state:'CONTINUUM_RUNTIME_READ_FAILED',key,upstream:searchBody});
+    if(!search.ok) return res.status(search.status).json({state:'CONTINUUM_RUNTIME_READ_FAILED',key});
     const hits=Array.isArray(searchBody?.result?.hits)?searchBody.result.hits:[];
     const expectedTitle=continuumNotepadTitle(key);
     const matching=hits.filter((candidate:any)=>{
@@ -1444,7 +1444,7 @@ app.get('/api/continuum/notepad', async (req, res) => {
     if(hit?.recordId&&hit?.id&&hit.recordId!==hit.id) return res.status(409).json({state:'CONTINUUM_NOTEPAD_ID_CONFLICT',key});
     const recordId=hit?.recordId||hit?.id;
     if(typeof recordId!=='string'||!recordId.trim()||recordId.trim()!==recordId) return res.status(404).json({state:'CONTINUUM_NOTEPAD_NOT_FOUND',key,parentCellRef:'leeway://continuum/agent-workspace/notepad/'+key});
-    const content=await fetch(CONTINUUM_RUNTIME_API + '/api/continuum/content?recordId='+encodeURIComponent(recordId),{headers:continuumHeaders()});
+    const content=await fetch(CONTINUUM_RUNTIME_API + '/api/continuum/content?recordId='+encodeURIComponent(recordId),{headers:continuumHeaders(),redirect:'error'});
     if(!content.ok) return res.status(content.status).json({state:'CONTINUUM_RUNTIME_READ_FAILED',key,recordId});
     const raw=Buffer.from(await content.arrayBuffer()).toString('utf8');
     const parsed=JSON.parse(raw);
@@ -1452,8 +1452,8 @@ app.get('/api/continuum/notepad', async (req, res) => {
     if(parsed?.schema!=='leeway-continuum-agent-notepad-universe-v0.1'||parsed.key!==key||parsed.parentCellRef!==parentCellRef||!parsed.payload||typeof parsed.payload!=='object'||Array.isArray(parsed.payload))
       return res.status(502).json({state:'CONTINUUM_NOTEPAD_ENVELOPE_MISMATCH',key,recordId});
     return res.json({state:'CONTINUUM_NOTEPAD_RUNTIME_FEDERATED',key,parentCellRef,recordId,payload:parsed.payload});
-  }catch(error){
-    return res.status(503).json({state:'CONTINUUM_RUNTIME_UNAVAILABLE',key,error:error instanceof Error?error.message:String(error)});
+  }catch{
+    return res.status(503).json({state:'CONTINUUM_RUNTIME_UNAVAILABLE',key});
   }
 });
 
@@ -1477,7 +1477,7 @@ app.post('/api/continuum/notepad', async (req, res) => {
     const bytes=Buffer.from(document,'utf8');
     importAttempted=true;
     const upstream=await fetch(CONTINUUM_RUNTIME_API + '/api/continuum/import?'+query.toString(),{
-      method:'POST',headers,body:bytes
+      method:'POST',headers,body:bytes,redirect:'error'
     });
     const body=await upstream.json();
     if(!upstream.ok) return res.status(upstream.status).json({state:'CONTINUUM_RUNTIME_WRITE_FAILED',key,parentCellRef,requestId,effectState:'UNKNOWN_RECONCILE',safeToRetry:false});
@@ -1485,7 +1485,7 @@ app.post('/api/continuum/notepad', async (req, res) => {
     if(typeof recordId!=='string'||!recordId.trim()||recordId.trim()!==recordId||(body?.result?.recordId&&body?.result?.id&&body.result.recordId!==body.result.id))
       return res.status(502).json({state:'CONTINUUM_NOTEPAD_IMPORT_ID_UNVERIFIED',key,parentCellRef,requestId,effectState:'UNKNOWN_RECONCILE',safeToRetry:false});
     // An import acknowledgement is not durable readback or a verified receipt.
-    return res.status(202).json({state:'CONTINUUM_NOTEPAD_IMPORT_ACKNOWLEDGED_READBACK_PENDING',key,parentCellRef,requestId,recordId});
+    return res.status(202).json({state:'CONTINUUM_NOTEPAD_IMPORT_ACKNOWLEDGED_READBACK_PENDING',key,parentCellRef,requestId,recordId,safeToRetry:false});
   }catch{
     return res.status(503).json({state:'CONTINUUM_RUNTIME_UNAVAILABLE',key,parentCellRef,requestId,effectState:importAttempted?'UNKNOWN_RECONCILE':'NOT_DISPATCHED',safeToRetry:false});
   }
