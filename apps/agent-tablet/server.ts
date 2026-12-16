@@ -1467,22 +1467,27 @@ app.post('/api/continuum/notepad', async (req, res) => {
     class:spec.class,authorityOwner,trustState:spec.trustState,promotionState:childId==='EVIDENCE_LINKS'?'REFERENCE_ONLY':'NOT_PROMOTED',
     persistenceProvider:'RUNTIME_FABRIC_CONTINUUM',updatedAt:new Date().toISOString(),value:payload[spec.payloadKey]??null
   }));
+  let requestId: string|null=null;
+  let importAttempted=false;
   try{
-    const requestId='agent-notepad-'+randomBytes(10).toString('hex');
+    requestId='agent-notepad-'+randomBytes(10).toString('hex');
     const document=JSON.stringify({schema:'leeway-continuum-agent-notepad-universe-v0.1',key,parentCellRef,records,payload});
     const query=new URLSearchParams({requestId,title:continuumNotepadTitle(key),mimeType:'application/json',viewId:'knowledge'});
+    const headers=continuumHeaders('application/octet-stream','owner-import');
+    const bytes=Buffer.from(document,'utf8');
+    importAttempted=true;
     const upstream=await fetch(CONTINUUM_RUNTIME_API + '/api/continuum/import?'+query.toString(),{
-      method:'POST',headers:continuumHeaders('application/octet-stream','owner-import'),body:Buffer.from(document,'utf8')
+      method:'POST',headers,body:bytes
     });
     const body=await upstream.json();
-    if(!upstream.ok) return res.status(upstream.status).json({state:'CONTINUUM_RUNTIME_WRITE_FAILED',key,upstream:body});
+    if(!upstream.ok) return res.status(upstream.status).json({state:'CONTINUUM_RUNTIME_WRITE_FAILED',key,parentCellRef,requestId,effectState:'UNKNOWN_RECONCILE',safeToRetry:false});
     const recordId=body?.result?.recordId||body?.result?.id;
     if(typeof recordId!=='string'||!recordId.trim()||recordId.trim()!==recordId||(body?.result?.recordId&&body?.result?.id&&body.result.recordId!==body.result.id))
-      return res.status(502).json({state:'CONTINUUM_NOTEPAD_IMPORT_ID_UNVERIFIED',key,parentCellRef,requestId,effectState:'UNKNOWN_RECONCILE'});
+      return res.status(502).json({state:'CONTINUUM_NOTEPAD_IMPORT_ID_UNVERIFIED',key,parentCellRef,requestId,effectState:'UNKNOWN_RECONCILE',safeToRetry:false});
     // An import acknowledgement is not durable readback or a verified receipt.
     return res.status(202).json({state:'CONTINUUM_NOTEPAD_IMPORT_ACKNOWLEDGED_READBACK_PENDING',key,parentCellRef,requestId,recordId});
-  }catch(error){
-    return res.status(503).json({state:'CONTINUUM_RUNTIME_UNAVAILABLE',key,error:error instanceof Error?error.message:String(error)});
+  }catch{
+    return res.status(503).json({state:'CONTINUUM_RUNTIME_UNAVAILABLE',key,parentCellRef,requestId,effectState:importAttempted?'UNKNOWN_RECONCILE':'NOT_DISPATCHED',safeToRetry:false});
   }
 });
 
