@@ -1434,14 +1434,24 @@ app.get('/api/continuum/notepad', async (req, res) => {
     const searchBody=await search.json();
     if(!search.ok) return res.status(search.status).json({state:'CONTINUUM_RUNTIME_READ_FAILED',key,upstream:searchBody});
     const hits=Array.isArray(searchBody?.result?.hits)?searchBody.result.hits:[];
-    const hit=hits.find((candidate:any)=>candidate?.title===continuumNotepadTitle(key)||candidate?.label===continuumNotepadTitle(key))||hits[0];
+    const expectedTitle=continuumNotepadTitle(key);
+    const matching=hits.filter((candidate:any)=>{
+      const names=[candidate?.title,candidate?.label].filter(v=>v!==undefined&&v!==null&&v!=='');
+      return names.length>0&&names.every(v=>v===expectedTitle);
+    });
+    if(matching.length>1) return res.status(409).json({state:'CONTINUUM_NOTEPAD_AMBIGUOUS',key});
+    const hit=matching[0];
+    if(hit?.recordId&&hit?.id&&hit.recordId!==hit.id) return res.status(409).json({state:'CONTINUUM_NOTEPAD_ID_CONFLICT',key});
     const recordId=hit?.recordId||hit?.id;
-    if(typeof recordId!=='string'||!recordId) return res.status(404).json({state:'CONTINUUM_NOTEPAD_NOT_FOUND',key,parentCellRef:'leeway://continuum/agent-workspace/notepad/'+key});
+    if(typeof recordId!=='string'||!recordId.trim()||recordId.trim()!==recordId) return res.status(404).json({state:'CONTINUUM_NOTEPAD_NOT_FOUND',key,parentCellRef:'leeway://continuum/agent-workspace/notepad/'+key});
     const content=await fetch(CONTINUUM_RUNTIME_API + '/api/continuum/content?recordId='+encodeURIComponent(recordId),{headers:continuumHeaders()});
     if(!content.ok) return res.status(content.status).json({state:'CONTINUUM_RUNTIME_READ_FAILED',key,recordId});
     const raw=Buffer.from(await content.arrayBuffer()).toString('utf8');
     const parsed=JSON.parse(raw);
-    return res.json({state:'CONTINUUM_NOTEPAD_RUNTIME_FEDERATED',key,parentCellRef:'leeway://continuum/agent-workspace/notepad/'+key,recordId,payload:parsed?.payload??parsed});
+    const parentCellRef='leeway://continuum/agent-workspace/notepad/'+key;
+    if(parsed?.schema!=='leeway-continuum-agent-notepad-universe-v0.1'||parsed.key!==key||parsed.parentCellRef!==parentCellRef||!parsed.payload||typeof parsed.payload!=='object'||Array.isArray(parsed.payload))
+      return res.status(502).json({state:'CONTINUUM_NOTEPAD_ENVELOPE_MISMATCH',key,recordId});
+    return res.json({state:'CONTINUUM_NOTEPAD_RUNTIME_FEDERATED',key,parentCellRef,recordId,payload:parsed.payload});
   }catch(error){
     return res.status(503).json({state:'CONTINUUM_RUNTIME_UNAVAILABLE',key,error:error instanceof Error?error.message:String(error)});
   }
@@ -1449,7 +1459,7 @@ app.get('/api/continuum/notepad', async (req, res) => {
 
 app.post('/api/continuum/notepad', async (req, res) => {
   const key=continuumNotepadKey(req.body); const payload=req.body?.payload;
-  if(!payload||typeof payload!=='object') return res.status(400).json({state:'CONTINUUM_NOTEPAD_INVALID_PAYLOAD'});
+  if(!payload||typeof payload!=='object'||Array.isArray(payload)) return res.status(400).json({state:'CONTINUUM_NOTEPAD_INVALID_PAYLOAD'});
   const parentCellRef='leeway://continuum/agent-workspace/notepad/'+key;
   const authorityOwner=String(req.body?.authorityOwner||req.body?.agentId||'agent-lee');
   const records=Object.entries(NOTEPAD_CHILDREN).map(([childId,spec])=>({
@@ -1466,7 +1476,11 @@ app.post('/api/continuum/notepad', async (req, res) => {
     });
     const body=await upstream.json();
     if(!upstream.ok) return res.status(upstream.status).json({state:'CONTINUUM_RUNTIME_WRITE_FAILED',key,upstream:body});
-    return res.json({state:'CONTINUUM_NOTEPAD_RUNTIME_FEDERATED_DURABLE',key,parentCellRef,records,requestId,recordId:body?.result?.recordId||body?.result?.id||null,upstream:body});
+    const recordId=body?.result?.recordId||body?.result?.id;
+    if(typeof recordId!=='string'||!recordId.trim()||recordId.trim()!==recordId||(body?.result?.recordId&&body?.result?.id&&body.result.recordId!==body.result.id))
+      return res.status(502).json({state:'CONTINUUM_NOTEPAD_IMPORT_ID_UNVERIFIED',key,parentCellRef,requestId,effectState:'UNKNOWN_RECONCILE'});
+    // An import acknowledgement is not durable readback or a verified receipt.
+    return res.status(202).json({state:'CONTINUUM_NOTEPAD_IMPORT_ACKNOWLEDGED_READBACK_PENDING',key,parentCellRef,requestId,recordId});
   }catch(error){
     return res.status(503).json({state:'CONTINUUM_RUNTIME_UNAVAILABLE',key,error:error instanceof Error?error.message:String(error)});
   }
