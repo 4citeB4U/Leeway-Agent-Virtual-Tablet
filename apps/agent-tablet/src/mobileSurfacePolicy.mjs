@@ -74,6 +74,11 @@ export function resolvePublishedAppSurface(app, surface, compact, decision) {
   // entitlement, hosted-app approval, adapter authorization or production
   // admission. Native hosts still use their own resolver decisions.
   if (decision.state === 'BROWSER_PREVIEW') {
+    // Creator administrative control is never a public browser preview.
+    // Only the existing host's authenticated resolution can admit it.
+    if (app.id === 'creatorControl' || app.capabilityRef === 'leeway.creator-administrative-control') {
+      return surfaceResult('DENIED', null, 'CREATOR_CORE_AUTHORIZED_RESOLUTION_REQUIRED', decision);
+    }
     const raw = decision.url || app.url;
     try { new URL(raw); } catch { return surfaceResult('UNAVAILABLE', null, 'PREVIEW_URL_INVALID', decision); }
     return surfaceResult('BROWSER_PREVIEW', tabletSurfaceUrl(raw, app.id, surface, compact), 'BROWSER_PREVIEW_NO_AUTHORITY', decision);
