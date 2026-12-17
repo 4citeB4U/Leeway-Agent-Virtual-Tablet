@@ -64,6 +64,24 @@ app.use((req, res, next) => {
 
 app.use(express.json({ limit: '10mb' }));
 
+// Directive 061 security hold: never lend server-held credentials to a caller
+// until the original authority grants the exact operation and tenant scope.
+// Register before the legacy handlers; Express applies identical path matching
+// (including HEAD, case and trailing slash) to these and the original routes.
+app.all([
+  '/api/continuum/notepad',
+  '/api/download/repo-archive',
+  '/api/github/push'
+], (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (!callerBearer(req)) {
+    return res.status(401).json({state:'BLOCKED',reason:'OWNER_ZITADEL_SESSION_REQUIRED'});
+  }
+  return res.status(503).json({state:'BLOCKED',reason:'ORIGINAL_OPERATION_AUTHORITY_UNBOUND'});
+});
+
+
 type LeeWayModelRequest = {
   task: 'grounded-notebook-answer';
   message: string;
