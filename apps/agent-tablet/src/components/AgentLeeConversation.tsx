@@ -38,20 +38,24 @@ export function AgentLeeConversation() {
   const session = useRef('');
   const request = useRef<AbortController | null>(null);
   const recognition = useRef<BrowserRecognition | null>(null);
+  const voiceRequest = useRef<AbortController | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const audioUrl = useRef('');
 
   useEffect(() => () => {
     request.current?.abort();
     recognition.current?.stop();
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    stopPlayback();
   }, []);
 
   function close() {
     recognition.current?.stop();
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    stopPlayback();
     setOpen(false);
   }
 
   function newConversation() {
+    stopPlayback();
     request.current?.abort();
     request.current = null;
     session.current = '';
@@ -131,13 +135,54 @@ export function AgentLeeConversation() {
     }
   }
 
-  function readAloud(text: string) {
-    if (!('speechSynthesis' in window)) {
-      setStatus('Browser voice playback is unavailable.');
+  function stopPlayback() {
+    voiceRequest.current?.abort();
+    voiceRequest.current = null;
+    if (audio.current) {
+      audio.current.onended = null;
+      audio.current.pause();
+      audio.current = null;
+    }
+    if (audioUrl.current) {
+      URL.revokeObjectURL(audioUrl.current);
+      audioUrl.current = '';
+    }
+  }
+
+  async function readAloud(text: string) {
+    stopPlayback();
+    if (!endpoint || text.length > 1500) {
+      setStatus('Agent Lee voice is unavailable for this message.');
       return;
     }
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    const controller = new AbortController();
+    voiceRequest.current = controller;
+    const url = new URL(endpoint);
+    url.pathname = '/public/speak';
+    setStatus('Preparing Agent Lee voice…');
+    try {
+      const response = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        credentials: 'omit', redirect: 'error', signal: controller.signal,
+        body: JSON.stringify({ text }),
+      });
+      if (!response.ok || !response.headers.get('content-type')?.startsWith('audio/wav')) {
+        throw new Error('voice unavailable');
+      }
+      const blob = await response.blob();
+      if (controller.signal.aborted) return;
+      audioUrl.current = URL.createObjectURL(blob);
+      const player = new Audio(audioUrl.current);
+      audio.current = player;
+      player.onended = () => stopPlayback();
+      await player.play();
+      if (!controller.signal.aborted) setStatus('');
+    } catch {
+      if (!controller.signal.aborted) {
+        stopPlayback();
+        setStatus('The approved Agent Lee voice is unavailable. Please try again later.');
+      }
+    }
   }
 
   return (
@@ -162,7 +207,7 @@ export function AgentLeeConversation() {
                 <p className="whitespace-pre-wrap break-words">{message.text}</p>
                 {message.role === 'agent-lee' && (
                   <button type="button" className="text-sm underline" onClick={() => readAloud(message.text)}>
-                    Read aloud with browser voice
+                    Play Agent Lee voice
                   </button>
                 )}
               </div>
@@ -181,8 +226,9 @@ export function AgentLeeConversation() {
                 className="rounded bg-amber-300 px-3 py-1 font-semibold text-black disabled:opacity-50">Send</button>
               <button type="button" onClick={newConversation} className="underline">New conversation</button>
             </div>
-            <p className="text-xs">Browser speech may use your browser's speech service. Microphone access starts only when selected.</p>
+            <p className="text-xs">Microphone transcription may use your browser’s speech service. It starts only when selected.</p>
           </form>
+          <button type="button" className="self-start text-sm underline" onClick={() => { stopPlayback(); setStatus(''); }}>Stop audio</button>
           <p role="status" className="text-sm">{status}</p>
         </section>
       )}
