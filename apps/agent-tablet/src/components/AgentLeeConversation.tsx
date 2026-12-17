@@ -28,7 +28,7 @@ type RecognitionWindow = Window & {
 };
 
 export function AgentLeeConversation() {
-  const endpoint = publicChatEndpoint(import.meta.env.VITE_LEEWAY_AGENT_LEE_PUBLIC_CHAT_URL);
+  const endpoint = publicChatEndpoint((import.meta as ImportMeta & { env: Record<string, unknown> }).env.VITE_LEEWAY_AGENT_LEE_PUBLIC_CHAT_URL);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
