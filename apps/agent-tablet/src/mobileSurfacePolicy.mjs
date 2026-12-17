@@ -36,15 +36,15 @@ export function tabletSurfaceUrl(rawUrl, appId, surface, compact = false) {
   url.searchParams.set('leewaySurface', surface);
   url.searchParams.set('leewaySession', `leeway.app.${appId}`);
   // The existing Logistics URL intentionally pins a desktop-heavy tactical
-  // camera/state preset. Adjust presentation ONLY when rendered in a compact
-  // Tablet viewport; retain map layers, camera coordinates and detection state.
+  // camera/state preset. Logistics V2 (8947bc30) adjusts presentation on
+  // all Tablet viewport sizes; retain map layers, camera and detection state.
   if (appId === 'logistics' && surface === 'tablet') {
     const state = new URLSearchParams(url.hash.slice(1));
     if (state.has('lat') && state.has('lon')) {
       state.set('hud', 'minimal');
       state.set('hv', '0');
       // Remove pre-opened desktop inspector panes. Users can open panels
-      // deliberately inside Logistics. The desktop deep link is unchanged.
+      // deliberately inside Logistics. Other surfaces retain their deep links.
       state.delete('ui');
       url.hash = state.toString();
     }
