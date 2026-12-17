@@ -1,3 +1,13 @@
+# LEX
+# HEADER — WHO / WHAT / WHEN / WHERE / HOW / WHY
+# Who: Lex (Codex)
+# What: Connect the Agent Lee public conversation integration
+# When: 2026-12-17 10:00 CST check-in cycle
+# Where: .github/workflows/deploy-pages.yml
+# How: Preserve existing source and add the scoped integration
+# Why: Keep the original carrier shared across website and tablet
+# Engineering Loop Maintained: INVESTIGATE → DIAGNOSE → PLAN → IMPLEMENT → TEST → VALIDATE → REPAIR → RETEST → VERIFY → EVIDENCE → CHECKPOINT → CONTINUE
+# LeeWay Standards Upheld: Zero overwrite, scoped access, honest evidence
 name: Deploy Agent Virtual Tablet UI
 
 on:
@@ -39,11 +49,45 @@ jobs:
         working-directory: apps/agent-tablet
         env:
           VITE_BASE_PATH: /Leeway-Agent-Virtual-Tablet/
+          VITE_LEEWAY_AGENT_LEE_PUBLIC_CHAT_URL: ${{ vars.LEEWAY_AGENT_LEE_PUBLIC_CHAT_URL }}
         run: npm run build
+      - name: Separate and verify browser release
+        run: |
+          echo 'f3bf179ea74216c1c85ab31bd13f851614dd1c09457b7e334315fe40b4ea78ac  apps/agent-tablet/scripts/prepare-tablet.mjs' | sha256sum --check --strict
+          node apps/agent-tablet/scripts/prepare-tablet.mjs apps/agent-tablet/dist "$RUNNER_TEMP/leeway-tablet-release"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import crypto from 'node:crypto';
+          const root = path.join(process.env.RUNNER_TEMP, 'leeway-tablet-release');
+          const manifest = JSON.parse(fs.readFileSync(path.join(root, 'artifact-manifest.json'), 'utf8'));
+          if (!Array.isArray(manifest) || !manifest.length) throw Error('Empty artifact manifest');
+          for (const entry of manifest) {
+            if (!['browser', 'backend'].includes(entry.lane) || typeof entry.path !== 'string' ||
+                entry.path.split('/').some(part => !part || part === '.' || part === '..') ||
+                path.isAbsolute(entry.path)) throw Error('Invalid artifact path');
+            const bytes = fs.readFileSync(path.join(root, entry.lane, entry.path));
+            if (bytes.length !== entry.bytes || crypto.createHash('sha256').update(bytes).digest('hex') !== entry.sha256)
+              throw Error('Artifact integrity mismatch: ' + entry.path);
+          }
+          console.log('Verified artifact manifest entries: ' + manifest.length);
+          NODE
+          test -f "$RUNNER_TEMP/leeway-tablet-release/browser/index.html"
+          test -f "$RUNNER_TEMP/leeway-tablet-release/backend/server.cjs"
+          cmp apps/agent-tablet/dist/server.cjs "$RUNNER_TEMP/leeway-tablet-release/backend/server.cjs"
+          if find "$RUNNER_TEMP/leeway-tablet-release/browser" \
+            \( -type l -o -name '.git' -o -name 'node_modules' -o -name '.env*' \
+            -o -iname 'server.cjs' -o -iname 'server.mjs' -o -iname 'server.js' \
+            -o -iname '*.map' -o -iname '*.ts' -o -iname '*.tsx' -o -iname '*.py' \
+            -o -iname '*.cjs' -o -iname '*.pem' -o -iname '*.key' -o -iname '*.p12' -o -iname '*.pfx' \) \
+            -print -quit | grep -q .; then
+            echo 'Protected or unexpected artifact in browser release' >&2
+            exit 1
+          fi
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/agent-tablet/dist
+          path: ${{ runner.temp }}/leeway-tablet-release/browser
 
   deploy:
     needs: build

@@ -1,3 +1,13 @@
+// LEX
+// HEADER — WHO / WHAT / WHEN / WHERE / HOW / WHY
+// Who: Lex (Codex)
+// What: Connect the Agent Lee public conversation integration
+// When: 2026-12-17 10:00 CST check-in cycle
+// Where: apps/agent-tablet/src/App.tsx
+// How: Preserve existing source and add the scoped integration
+// Why: Keep the original carrier shared across website and tablet
+// Engineering Loop Maintained: INVESTIGATE → DIAGNOSE → PLAN → IMPLEMENT → TEST → VALIDATE → REPAIR → RETEST → VERIFY → EVIDENCE → CHECKPOINT → CONTINUE
+// LeeWay Standards Upheld: Zero overwrite, scoped access, honest evidence
 const isWidgetSurface = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('leewaySurface') === 'widget';
 /**
  * @license
@@ -56,6 +66,7 @@ import { AgentVTWorkforceCommandCenter } from './components/AgentVTWorkforceComm
 import { TabletDestination } from './components/TabletDestination';
 import { AgentRosterBoard } from './components/AgentRosterBoard';
 import { AgentCommandCenter } from './components/AgentCommandCenter';
+import { AgentLeeConversation } from './components/AgentLeeConversation';
 import { RotatingLeewayLogo } from './components/RotatingLeewayLogo';
 import { SettingsCenter } from './components/SettingsCenter';
 import { AppAbout } from './components/AppAbout';
@@ -437,6 +448,10 @@ export default function App() {
       const preview = resolvePublishedAppSurface(app, 'tablet',
         isCompactTabletViewport(window.innerWidth, window.innerHeight),
         { state: 'BROWSER_PREVIEW', url: app.url, capabilityRef: app.capabilityRef });
+      if (!preview.url) {
+        showToast(`Could not open ${appId}: ${preview.reason || preview.state}.`);
+        return;
+      }
       setCurrentLaunchOrigin(launchOrigin);
       setSurfaceResolutions(previous => ({ ...previous, [appId]: preview }));
       setCurrentAppState(appId);
@@ -692,6 +707,7 @@ export default function App() {
 
   const appContent = (
     <div className="flex flex-col h-full w-full overflow-hidden bg-[#18191f]">
+      <AgentLeeConversation />
       {/* Windows 11 Fluent Taskbar (Pinned Apps, Drag-to-Pin, Context Menu / Jump List) */}
       {!isWidgetSurface && (
         <nav
@@ -1043,7 +1059,7 @@ export default function App() {
               </div>
               <a
                 href={currentApp === 'modelHub'
-                  ? '/model-hub-3d/'
+                  ? tabletAssetUrl('/model-hub-3d/')
                   : 'https://4citeb4u.github.io/LEEWAY-LOGISTICS-/'}
                 target="_blank" rel="noopener noreferrer"
                 className="shrink-0 rounded border border-zinc-500 px-3 py-2 text-[11px] font-semibold hover:bg-zinc-800"
@@ -1052,7 +1068,7 @@ export default function App() {
             <iframe
               title={currentApp === 'modelHub' ? 'LeeWay Model Hub public catalog' : 'LeeWay Logistics Transit World'}
               src={currentApp === 'modelHub'
-                ? '/model-hub-3d/'
+                ? tabletAssetUrl('/model-hub-3d/')
                 : 'https://4citeb4u.github.io/LEEWAY-LOGISTICS-/'}
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
               allow={currentApp === 'logistics' ? 'geolocation' : undefined}
@@ -1611,6 +1627,7 @@ export default function App() {
         )}
 
         {currentApp === 'agentRoster' && <AgentRosterBoard />}
+
 
         {isContentVaultOpen && (
           <ContentVault
