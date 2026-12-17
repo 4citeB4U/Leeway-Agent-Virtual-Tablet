@@ -437,6 +437,10 @@ export default function App() {
       const preview = resolvePublishedAppSurface(app, 'tablet',
         isCompactTabletViewport(window.innerWidth, window.innerHeight),
         { state: 'BROWSER_PREVIEW', url: app.url, capabilityRef: app.capabilityRef });
+      if (!preview.url) {
+        showToast(`Could not open ${appId}: ${preview.reason || preview.state}.`);
+        return;
+      }
       setCurrentLaunchOrigin(launchOrigin);
       setSurfaceResolutions(previous => ({ ...previous, [appId]: preview }));
       setCurrentAppState(appId);
@@ -1043,7 +1047,7 @@ export default function App() {
               </div>
               <a
                 href={currentApp === 'modelHub'
-                  ? '/model-hub-3d/'
+                  ? tabletAssetUrl('/model-hub-3d/')
                   : 'https://4citeb4u.github.io/LEEWAY-LOGISTICS-/'}
                 target="_blank" rel="noopener noreferrer"
                 className="shrink-0 rounded border border-zinc-500 px-3 py-2 text-[11px] font-semibold hover:bg-zinc-800"
@@ -1052,7 +1056,7 @@ export default function App() {
             <iframe
               title={currentApp === 'modelHub' ? 'LeeWay Model Hub public catalog' : 'LeeWay Logistics Transit World'}
               src={currentApp === 'modelHub'
-                ? '/model-hub-3d/'
+                ? tabletAssetUrl('/model-hub-3d/')
                 : 'https://4citeb4u.github.io/LEEWAY-LOGISTICS-/'}
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
               allow={currentApp === 'logistics' ? 'geolocation' : undefined}
