@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'os';
 import { createServer as createViteServer } from 'vite';
-import { exec as execCb, execFile as execFileCb, spawn } from 'child_process';
+import { exec as execCb, execFile as execFileCb } from 'child_process';
 import { promisify } from 'util';
 import { CANONICAL_LIFECYCLE_PLAYBOOK } from './src/data/canonicalLifecyclePlaybook';
 import { createOriginalCreatorBusinessTabletProxy } from '../../integration/runtime-fabric/creator-business-tablet-proxy.mjs';
@@ -1351,59 +1351,18 @@ app.get('/api/github/status', async (_req, res) => {
   }
 });
 
-app.post('/api/github/push', async (req, res) => {
-  const token = String(req.body?.token || '').trim();
-  const username = String(req.body?.username || '').trim();
-  const repoName = String(req.body?.repoName || 'LeeWay-Digital-Workforce').trim().replace(/[^a-zA-Z0-9._-]/g, '-');
-  const isPrivate = Boolean(req.body?.isPrivate);
-  const commitMessage = String(req.body?.commitMessage || 'Update from LeeWay Agent Tablet').replace(/"/g, '\"');
-  if (!token || !username) {
-    return res.status(400).json({ status: 'error', message: 'GitHub token and username are required.' });
-  }
-
-  const logs: string[] = [];
-  const cleanRemote = 'https://github.com/' + username + '/' + repoName + '.git';
-  const authRemote = 'https://' + encodeURIComponent(username) + ':' + encodeURIComponent(token) + '@github.com/' + username + '/' + repoName + '.git';
-
-  try {
-    const check = await fetch('https://api.github.com/repos/' + username + '/' + repoName, {
-      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'User-Agent': 'LeeWay-Agent-Tablet' }
-    });
-    if (check.status === 404) {
-      const create = await fetch('https://api.github.com/user/repos', {
-        method: 'POST',
-        headers: {
-          Authorization: 'Bearer ' + token,
-          Accept: 'application/vnd.github+json',
-          'Content-Type': 'application/json',
-          'User-Agent': 'LeeWay-Agent-Tablet'
-        },
-        body: JSON.stringify({ name: repoName, private: isPrivate, auto_init: false })
-      });
-      if (!create.ok && create.status !== 422) throw new Error('Repository creation failed: HTTP ' + create.status);
-      logs.push('Repository created or already exists.');
-    } else if (!check.ok) {
-      throw new Error('Repository lookup failed: HTTP ' + check.status);
-    }
-
-    await execAsync('git add -A');
-    try { await execAsync('git commit -m "' + commitMessage + '"'); } catch {}
-    await execAsync('git branch -M main');
-    try { await execAsync('git remote remove origin'); } catch {}
-    await execAsync('git remote add origin "' + authRemote + '"');
-    await execAsync('git push -u origin main');
-    await execAsync('git remote set-url origin "' + cleanRemote + '"');
-
-    logs.push('Push completed and credential removed from remote URL.');
-    return res.json({ status: 'ok', repoUrl: 'https://github.com/' + username + '/' + repoName, logs });
-  } catch (error) {
-    try { await execAsync('git remote set-url origin "' + cleanRemote + '"'); } catch {}
-    return res.status(500).json({
-      status: 'error',
-      message: error instanceof Error ? error.message : String(error),
-      logs
-    });
-  }
+/*
+ * Directive 061: repository publication is a governed
+ * Runtime operation, not a Tablet-local shell operation.
+ * No caller token, command, repository or remote mutation
+ * is accepted until the original authority is bound.
+ */
+app.post('/api/github/push', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(503).json({
+    state: 'BLOCKED',
+    reason: 'ORIGINAL_GITHUB_PUBLICATION_AUTHORITY_UNBOUND'
+  });
 });
 
 // Continuum is owned by the Agent Lee carrier, not the Formula-only service.
@@ -1509,14 +1468,16 @@ app.post('/api/continuum/notepad', async (req, res) => {
   }
 });
 
+/*
+ * Directive 061: only a separately qualified artifact
+ * manifest may be used for customer distribution.
+ * Working-directory and source exports are disabled.
+ */
 app.get('/api/download/repo-archive', (_req, res) => {
-  res.setHeader('Content-Disposition', 'attachment; filename="leeway_digital_workforce_source.tar.gz"');
-  res.setHeader('Content-Type', 'application/gzip');
-  const tarProc = spawn('tar', ['-czf', '-', '--exclude=node_modules', '--exclude=dist', '--exclude=.git', '.']);
-  tarProc.stdout.pipe(res);
-  res.on('close', () => tarProc.kill());
-  tarProc.on('error', () => {
-    if (!res.headersSent) res.status(500).send('Archive failed');
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(503).json({
+    state: 'BLOCKED',
+    reason: 'ORIGINAL_ARTIFACT_EXPORT_AUTHORITY_UNBOUND'
   });
 });
 
