@@ -1,5 +1,5 @@
 /*
-LEEWAY HEADER — DO NOT REMOVE
+LEEWAY HEADER ΓÇö DO NOT REMOVE
 REGION: LEEWAY.AGENT_TABLET.INTEGRATION.TEST
 TAG: LEEWAY.TABLET.MODEL_HUB_LOGISTICS_APP_SURFACES.V1
 5WH:
@@ -14,7 +14,7 @@ LICENSE: Existing repository terms.
 */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, existsSync} from 'node:fs';
 const root=new URL('../../',import.meta.url);
 const read=path=>readFileSync(new URL(path,root),'utf8');
 const t=read('apps/agent-tablet/src/types.ts');
@@ -30,8 +30,10 @@ test('both existing LeeWay products appear under the authorized Apps destination
  assert.ok(destination.includes("destination === 'apps'"));
 });
 test('only source-grounded internal product site URLs are used without secrets',()=>{
- // Original published revision 052ba935 intentionally replaced the flat catalog with the bundled 3D UI.
- assert.equal(app.split("tabletAssetUrl('/model-hub-3d/')").length-1,2);
+ // Paul: current Tablet-owned 3D catalog (052ba935) must resolve under the active Pages base.
+ assert.equal(app.split("tabletAssetUrl('/model-hub-3d/')").length - 1, 2);
+ assert.ok(existsSync(new URL('apps/agent-tablet/public/model-hub-3d/index.html',root)));
+ assert.ok(!app.includes("? '/model-hub-3d/'"));
  assert.ok(read('apps/agent-tablet/public/model-hub-3d/index.html').includes('LeeWay HARDLINE 3D'));
  const resolver=read('apps/agent-tablet/src/assetUrl.ts').replace('export function tabletAssetUrl(asset: string): string','function tabletAssetUrl(asset)');
  for(const base of ['https://fixture.invalid/','https://fixture.invalid/Leeway-Agent-Virtual-Tablet/']){

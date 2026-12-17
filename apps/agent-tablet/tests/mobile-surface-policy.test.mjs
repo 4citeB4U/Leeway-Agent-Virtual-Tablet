@@ -30,9 +30,15 @@ test('Fold and Apple narrow and landscape layouts request compact Logistics prof
   assert.equal(isCompactTabletViewport(0, 400), false);
 });
 
-test('noncompact original map deep link is preserved without changing the session contract', () => {
+// Paul: preserve intentional Logistics V2 behavior (8947bc30); do not regress desktop Tablet presentation.
+test('noncompact Tablet hides default inspectors while retaining camera and session contract', () => {
   const result = new URL(tabletSurfaceUrl(desktop, appId, 'tablet', false));
-  assert.equal(result.hash.slice(1), desktop.split('#')[1]);
+  const state = new URLSearchParams(result.hash.slice(1));
+  assert.equal(state.get('hud'), 'minimal');
+  assert.equal(state.get('hv'), '0');
+  assert.equal(state.has('ui'), false);
+  for (const field of ['lat', 'lon', 'v', 'dm', 'dd', 'map'])
+    assert.equal(state.get(field), new URLSearchParams(desktop.split('#')[1]).get(field));
   assert.equal(result.searchParams.get('leewaySession'), 'leeway.app.logistics');
   assert.equal(result.searchParams.get('leewaySurface'), 'tablet');
 });
