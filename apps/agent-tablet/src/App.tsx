@@ -56,6 +56,7 @@ import { AgentVTWorkforceCommandCenter } from './components/AgentVTWorkforceComm
 import { TabletDestination } from './components/TabletDestination';
 import { AgentRosterBoard } from './components/AgentRosterBoard';
 import { AgentCommandCenter } from './components/AgentCommandCenter';
+import { AgentLeeConversation } from './components/AgentLeeConversation';
 import { RotatingLeewayLogo } from './components/RotatingLeewayLogo';
 import { SettingsCenter } from './components/SettingsCenter';
 import { AppAbout } from './components/AppAbout';
@@ -692,6 +693,7 @@ export default function App() {
 
   const appContent = (
     <div className="flex flex-col h-full w-full overflow-hidden bg-[#18191f]">
+      <AgentLeeConversation />
       {/* Windows 11 Fluent Taskbar (Pinned Apps, Drag-to-Pin, Context Menu / Jump List) */}
       {!isWidgetSurface && (
         <nav

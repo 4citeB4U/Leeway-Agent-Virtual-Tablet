@@ -39,6 +39,7 @@ jobs:
         working-directory: apps/agent-tablet
         env:
           VITE_BASE_PATH: /Leeway-Agent-Virtual-Tablet/
+          VITE_LEEWAY_AGENT_LEE_PUBLIC_CHAT_URL: ${{ vars.LEEWAY_AGENT_LEE_PUBLIC_CHAT_URL }}
         run: npm run build
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
