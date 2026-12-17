@@ -1,3 +1,13 @@
+# LEX
+# HEADER — WHO / WHAT / WHEN / WHERE / HOW / WHY
+# Who: Lex (Codex)
+# What: Connect the Agent Lee public conversation integration
+# When: 2026-12-17 10:00 CST check-in cycle
+# Where: .github/workflows/deploy-pages.yml
+# How: Preserve existing source and add the scoped integration
+# Why: Keep the original carrier shared across website and tablet
+# Engineering Loop Maintained: INVESTIGATE → DIAGNOSE → PLAN → IMPLEMENT → TEST → VALIDATE → REPAIR → RETEST → VERIFY → EVIDENCE → CHECKPOINT → CONTINUE
+# LeeWay Standards Upheld: Zero overwrite, scoped access, honest evidence
 name: Deploy Agent Virtual Tablet UI
 
 on:
@@ -39,6 +49,7 @@ jobs:
         working-directory: apps/agent-tablet
         env:
           VITE_BASE_PATH: /Leeway-Agent-Virtual-Tablet/
+          VITE_LEEWAY_AGENT_LEE_PUBLIC_CHAT_URL: ${{ vars.LEEWAY_AGENT_LEE_PUBLIC_CHAT_URL }}
         run: npm run build
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

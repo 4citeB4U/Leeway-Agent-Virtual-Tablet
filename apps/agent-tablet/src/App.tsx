@@ -1,3 +1,13 @@
+// LEX
+// HEADER — WHO / WHAT / WHEN / WHERE / HOW / WHY
+// Who: Lex (Codex)
+// What: Connect the Agent Lee public conversation integration
+// When: 2026-12-17 10:00 CST check-in cycle
+// Where: apps/agent-tablet/src/App.tsx
+// How: Preserve existing source and add the scoped integration
+// Why: Keep the original carrier shared across website and tablet
+// Engineering Loop Maintained: INVESTIGATE → DIAGNOSE → PLAN → IMPLEMENT → TEST → VALIDATE → REPAIR → RETEST → VERIFY → EVIDENCE → CHECKPOINT → CONTINUE
+// LeeWay Standards Upheld: Zero overwrite, scoped access, honest evidence
 const isWidgetSurface = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('leewaySurface') === 'widget';
 /**
  * @license
@@ -56,6 +66,7 @@ import { AgentVTWorkforceCommandCenter } from './components/AgentVTWorkforceComm
 import { TabletDestination } from './components/TabletDestination';
 import { AgentRosterBoard } from './components/AgentRosterBoard';
 import { AgentCommandCenter } from './components/AgentCommandCenter';
+import { AgentLeeConversation } from './components/AgentLeeConversation';
 import { RotatingLeewayLogo } from './components/RotatingLeewayLogo';
 import { SettingsCenter } from './components/SettingsCenter';
 import { AppAbout } from './components/AppAbout';
@@ -692,6 +703,7 @@ export default function App() {
 
   const appContent = (
     <div className="flex flex-col h-full w-full overflow-hidden bg-[#18191f]">
+      <AgentLeeConversation />
       {/* Windows 11 Fluent Taskbar (Pinned Apps, Drag-to-Pin, Context Menu / Jump List) */}
       {!isWidgetSurface && (
         <nav
